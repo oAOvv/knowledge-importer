@@ -1,0 +1,58 @@
+{
+    "compilerOptions": {
+        "target": "ES2023",
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
+        "lib": [
+            "ES2023",
+            "DOM",
+            "DOM.Iterable"
+        ],
+        "jsx": "react-jsx",
+        "strict": true,
+        "noUncheckedIndexedAccess": true,
+        "exactOptionalPropertyTypes": true,
+        "esModuleInterop": true,
+        "allowSyntheticDefaultImports": true,
+        "resolveJsonModule": true,
+        "skipLibCheck": true,
+        "types": [
+            "node",
+            "vitest/globals"
+        ],
+        "paths": {
+            "@knowledge/shared": [
+                "./packages/shared/src/index.ts"
+            ],
+            "@knowledge/core": [
+                "./packages/core/src/index.ts"
+            ],
+            "@knowledge/core/paths": [
+                "./packages/core/src/paths.ts"
+            ],
+            "@knowledge/converters": [
+                "./packages/converters/src/index.ts"
+            ],
+            "@knowledge/converters/extract": [
+                "./packages/converters/src/extract.ts"
+            ],
+            "@knowledge/converters/html": [
+                "./packages/converters/src/html.ts"
+            ],
+            "@knowledge/codex-client": [
+                "./packages/codex-client/src/index.ts"
+            ],
+            "@knowledge/markdown": [
+                "./packages/markdown/src/index.ts"
+            ]
+        }
+    },
+    "include": [
+        "apps/**/*.ts",
+        "apps/**/*.tsx",
+        "packages/**/*.ts",
+        "packages/**/*.tsx",
+        "scripts/**/*.ts",
+        "vitest.config.ts"
+    ]
+}

@@ -1,0 +1,40 @@
+{
+    "name": "knowledge-system",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "workspaces": [
+        "apps/*",
+        "packages/*"
+    ],
+    "engines": {
+        "node": ">=22.12.0"
+    },
+    "scripts": {
+        "build": "npm run build --workspaces --if-present",
+        "dev": "npm --workspace @knowledge/desktop run dev",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "typecheck": "tsc --noEmit",
+        "verify:codex": "tsx scripts/verify-codex.ts",
+        "verify:codex:image": "tsx scripts/verify-codex.ts --image",
+        "verify:codex:login": "tsx scripts/verify-codex.ts --login",
+        "verify:codex:boundary": "tsx scripts/verify-codex-permissions.ts",
+        "verify:codex:boundary:turn": "tsx scripts/verify-codex-permissions.ts",
+        "verify:codex:native-profile": "tsx scripts/verify-codex-profile-command.ts",
+        "verify:package": "node scripts/verify-packaged.mjs",
+        "package:windows": "npm --workspace @knowledge/desktop run package:windows"
+    },
+    "devDependencies": {
+        "@types/node": "26.1.1",
+        "docx": "9.7.1",
+        "pdf-lib": "1.17.1",
+        "pptxgenjs": "4.0.1",
+        "tsx": "4.23.1",
+        "typescript": "7.0.2",
+        "vitest": "4.1.10"
+    },
+    "dependencies": {
+        "@openai/codex-win32-x64": "npm:@openai/codex@0.145.0-win32-x64"
+    }
+}

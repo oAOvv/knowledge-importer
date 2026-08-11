@@ -1,0 +1,11 @@
+{
+    "name": "@knowledge/codex-client",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "exports": "./src/index.ts",
+    "dependencies": {
+        "@knowledge/shared": "0.1.0",
+        "@openai/codex": "0.145.0"
+    }
+}

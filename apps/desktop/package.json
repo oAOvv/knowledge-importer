@@ -1,0 +1,78 @@
+{
+    "name": "@knowledge/desktop",
+    "version": "0.1.0",
+    "description": "ChatGPT 구독 기반 Codex를 사용하는 로컬 Knowledge 가져오기 도구",
+    "author": "Knowledge Importer Project",
+    "private": true,
+    "type": "module",
+    "main": "dist/main/index.cjs",
+    "scripts": {
+        "build": "node scripts/build.mjs",
+        "dev": "node scripts/dev.mjs",
+        "generate:icon": "node scripts/generate-icon.mjs",
+        "package:windows": "npm run generate:icon && npm --workspace @knowledge/mcp-server run build && npm run build && electron-builder --win nsis"
+    },
+    "dependencies": {
+        "@napi-rs/canvas": "1.0.2",
+        "@knowledge/codex-client": "0.1.0",
+        "@knowledge/core": "0.1.0",
+        "@knowledge/shared": "0.1.0",
+        "@openai/codex": "0.145.0",
+        "react": "19.2.8",
+        "react-dom": "19.2.8",
+        "zod": "4.4.3"
+    },
+    "devDependencies": {
+        "@types/react": "19.2.17",
+        "@types/react-dom": "19.2.3",
+        "@vitejs/plugin-react": "6.0.4",
+        "electron": "43.2.0",
+        "electron-builder": "26.15.3",
+        "esbuild": "0.28.1",
+        "vite": "8.1.5"
+    },
+    "build": {
+        "appId": "com.knowledgeimporter.desktop",
+        "productName": "Knowledge Importer",
+        "directories": {
+            "output": "../../release"
+        },
+        "files": [
+            "dist/**/*",
+            "package.json"
+        ],
+        "asarUnpack": [
+            "node_modules/@napi-rs/canvas/**",
+            "node_modules/@napi-rs/canvas-win32-x64-msvc/**",
+            "node_modules/@openai/codex/**",
+            "node_modules/@openai/codex-win32-x64/**"
+        ],
+        "extraResources": [
+            {
+                "from": "../mcp-server/dist/server.cjs",
+                "to": "mcp-server.cjs"
+            }
+        ],
+        "extraFiles": [
+            {
+                "from": "resources/knowledge-mcp.cmd",
+                "to": "knowledge-mcp.cmd"
+            }
+        ],
+        "win": {
+            "icon": "resources/icon.png",
+            "target": [
+                "nsis"
+            ]
+        },
+        "nsis": {
+            "oneClick": false,
+            "allowToChangeInstallationDirectory": true,
+            "deleteAppDataOnUninstall": false,
+            "createDesktopShortcut": true,
+            "createStartMenuShortcut": true,
+            "shortcutName": "Knowledge Importer",
+            "include": "resources/installer.nsh"
+        }
+    }
+}

@@ -1,0 +1,22 @@
+{
+    "name": "@knowledge/mcp-server",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "bin": {
+        "knowledge-mcp": "dist/server.cjs"
+    },
+    "scripts": {
+        "build": "node scripts/build.mjs",
+        "start": "node dist/server.cjs"
+    },
+    "dependencies": {
+        "@knowledge/core": "0.1.0",
+        "@modelcontextprotocol/sdk": "^1.30.0",
+        "yaml": "2.8.4",
+        "zod": "4.4.3"
+    },
+    "devDependencies": {
+        "esbuild": "0.28.1"
+    }
+}
