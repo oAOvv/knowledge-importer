@@ -147,8 +147,8 @@ function RefreshIcon({ className }: IconProps) {
             fill="none"
             aria-hidden="true"
         >
-            <path d="M19 8.5V4.75l-1.5 1.5A7.5 7.5 0 1 0 19.2 14" />
-            <path d="M19 4.75h-3.75" />
+            <path d="M20 10a8 8 0 1 0-.6 6" />
+            <path d="M20 4v6h-6" />
         </svg>
     );
 }
@@ -276,7 +276,16 @@ function RefreshButton({
 export function App() {
     const [theme, setTheme] = useState<Theme>(initialTheme);
     const [knowledgeRoot, setKnowledgeRoot] = useState("C:\\knowledge");
+    const [projectQuery, setProjectQuery] = useState("");
+    const [dragging, setDragging] = useState(false);
     const [projects, setProjects] = useState<string[]>([]);
+    // Match the full relative path, so repeated subfolder names stay discoverable.
+    const visibleProjects = useMemo(() => {
+        const query = projectQuery.trim().toLocaleLowerCase("ko-KR");
+        return query ? projects.filter((path) =>
+            displayProject(knowledgeRoot, path).toLocaleLowerCase("ko-KR").includes(query)
+        ) : projects;
+    }, [projects, projectQuery, knowledgeRoot]);
     const [selectedProject, setSelectedProject] = useState("");
     const [files, setFiles] = useState<FileCandidate[]>([]);
     const [urlInput, setUrlInput] = useState("");
@@ -389,6 +398,7 @@ export function App() {
                 return;
             }
             setKnowledgeRoot(selected);
+            setProjectQuery("");
             appendLog(`Knowledge 루트 변경: ${selected}`);
             await refreshProjects();
         } catch (error) {
@@ -405,6 +415,7 @@ export function App() {
     };
 
     const handleDrop = async (event: DragEvent<HTMLDivElement>) => {
+        setDragging(false);
         event.preventDefault();
         if (busy) {
             return;
@@ -715,17 +726,16 @@ export function App() {
                     </span>
                     <div>
                         <h1>Knowledge Importer</h1>
-                        <p>파일과 웹페이지를 정리된 Markdown으로 바꿔요</p>
                     </div>
                 </div>
                 <div className="root-control">
                     <span className="eyebrow">저장 위치</span>
-                    <button className="path-button" onClick={chooseRoot}>
+                    <button className="path-button" title={knowledgeRoot} onClick={chooseRoot} disabled={busy}>
                         {knowledgeRoot}
                     </button>
                 </div>
                 <div className="account-panel">
-                    <div className="account-copy">
+                    <div className="account-copy" title={accountLabel(account) + " · " + usageLabel}>
                         <strong>{accountLabel(account)}</strong>
                         <span>{usageLabel}</span>
                     </div>
@@ -781,316 +791,344 @@ export function App() {
                 <aside className="sidebar panel">
                     <div className="panel-heading">
                         <div>
-                            <span className="eyebrow">프로젝트</span>
-                            <h2>저장할 곳</h2>
+                            <h2>프로젝트 <em>{projects.length}</em></h2>
                         </div>
                         <RefreshButton
                             onRefresh={refreshProjects}
                             label="프로젝트 새로고침"
                         />
                     </div>
+                    <label className="project-search">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="10" cy="10" r="6.75" />
+                            <path d="m15 15 6 6" />
+                        </svg>
+                        <input type="search" aria-label="프로젝트 경로 검색" placeholder="프로젝트 검색"
+                            value={projectQuery} onChange={(event) => setProjectQuery(event.target.value)} />
+                    </label>
                     <div className="project-list">
                         {projects.length === 0 ? (
                             <p className="empty-copy">Knowledge 루트에 프로젝트 폴더가 없습니다.</p>
-                        ) : projects.map((project) => {
+                        ) : visibleProjects.length === 0 ? (
+                            <p className="empty-copy">일치하는 프로젝트가 없습니다.</p>
+                        ) : visibleProjects.map((project) => {
                             const treeItem = projectTreeItem(knowledgeRoot, project);
                             return (
                                 <button
                                     key={project}
                                     className={project === selectedProject ? "project active" : "project"}
+                                    aria-pressed={project === selectedProject}
                                     onClick={() => setSelectedProject(project)}
                                     style={{
-                                        paddingLeft: `${14 + treeItem.depth * 18}px`
+                                        paddingLeft: `${12 + Math.min(treeItem.depth, 5) * 14}px`
                                     }}
                                     title={treeItem.relativePath}
                                 >
                                     <FolderIcon className="folder-icon" />
-                                    {treeItem.label}
+                                    <span>{treeItem.label}</span>
                                 </button>
                             );
                         })}
                     </div>
                     <div className="selected-path">
-                        <span>선택 위치</span>
+                        <span>저장할 프로젝트</span>
                         <code>{selectedProject || "선택되지 않음"}</code>
                     </div>
                 </aside>
 
-                <section className="main-column">
-                    {batchState !== "idle" && batchProgress.total > 0 && (
-                        <section
-                            className={`batch-progress panel ${
-                                batchState === "running"
-                                    ? "is-running"
-                                    : batchFinishedAll ? "is-complete" : "is-stopped"
-                            }`}
-                            aria-labelledby="batch-progress-title"
-                        >
-                            <div className="batch-progress-heading">
-                                <div>
-                                    <span className="eyebrow">전체 진행</span>
-                                    <h2 id="batch-progress-title">
-                                        <strong>{batchProgress.processed}</strong>
-                                        {` / ${batchProgress.total}개 · ${batchProgress.percentage}%`}
-                                    </h2>
-                                </div>
-                                <span className="batch-progress-state">{batchStateLabel}</span>
-                            </div>
-                            <div
-                                className="batch-progress-track"
-                                role="progressbar"
-                                aria-label="전체 가져오기 진행률"
-                                aria-valuemin={0}
-                                aria-valuemax={100}
-                                aria-valuenow={batchProgress.percentage}
-                                aria-valuetext={
-                                    `${batchProgress.total}개 중 ${batchProgress.processed}개 처리, ` +
-                                    `${batchProgress.percentage}%`
-                                }
+                <section className="import-workspace" aria-label="가져오기">
+                    <div className="main-column" tabIndex={0} role="region" aria-label="가져올 자료 및 설정">
+                        <div className="import-heading">
+                            <h2>가져오기</h2>
+                            <span aria-live="polite">파일 {files.length}개 · 웹페이지 {urls.length}개</span>
+                        </div>
+                        {batchState !== "idle" && batchProgress.total > 0 && (
+                            <section
+                                className={`batch-progress panel ${
+                                    batchState === "running"
+                                        ? "is-running"
+                                        : batchFinishedAll ? "is-complete" : "is-stopped"
+                                }`}
+                                aria-labelledby="batch-progress-title"
                             >
-                                <span style={{ width: `${batchProgress.percentage}%` }} />
-                            </div>
-                            <div className="batch-progress-details" aria-live="polite">
-                                <span className="batch-progress-current" title={batchCurrentText}>
-                                    {batchCurrentText}
-                                </span>
-                                <span className="batch-progress-counts">
-                                    완료 {batchProgress.completed}
-                                    {` · 검토/대기 ${batchAttentionCount}`}
-                                    {` · 실패 ${batchProgress.failed}`}
-                                    {` · 취소 ${batchProgress.cancelled}`}
-                                    {` · 남음 ${batchProgress.remaining}`}
-                                </span>
-                            </div>
-                        </section>
-                    )}
-                    <div
-                        className={busy ? "drop-zone panel is-disabled" : "drop-zone panel"}
-                        onDragOver={(event) => {
-                            event.preventDefault();
-                            event.dataTransfer.dropEffect = busy ? "none" : "copy";
-                        }}
-                        onDrop={handleDrop}
-                    >
-                        <div className="drop-icon">
-                            <PlusIcon className="drop-icon-svg" />
-                        </div>
-                        <div>
-                            <h2>가져올 파일을 추가해 주세요</h2>
-                            <p>원래 파일은 변경하지 않고 선택한 프로젝트의 source 폴더에 복사합니다.</p>
-                        </div>
-                        <button className="secondary-button" onClick={chooseFiles} disabled={busy}>
-                            <PlusIcon className="button-icon" />
-                            파일 선택
-                        </button>
-                    </div>
-
-                    <div className="url-panel panel">
-                        <div className="panel-heading">
-                            <div>
-                                <span className="eyebrow">웹페이지 URL</span>
-                                <h2><em>{urls.length}개</em> 추가됨</h2>
-                            </div>
-                            {urls.length > 0 && (
-                                <button
-                                    className="quiet-button"
-                                    onClick={() => setUrls([])}
-                                    disabled={busy}
+                                <div className="batch-progress-heading">
+                                    <div>
+                                        <span className="eyebrow">전체 진행</span>
+                                        <h2 id="batch-progress-title">
+                                            <strong>{batchProgress.processed}</strong>
+                                            {` / ${batchProgress.total}개 · ${batchProgress.percentage}%`}
+                                        </h2>
+                                    </div>
+                                    <span className="batch-progress-state">{batchStateLabel}</span>
+                                </div>
+                                <div
+                                    className="batch-progress-track"
+                                    role="progressbar"
+                                    aria-label="전체 가져오기 진행률"
+                                    aria-valuemin={0}
+                                    aria-valuemax={100}
+                                    aria-valuenow={batchProgress.percentage}
+                                    aria-valuetext={
+                                        `${batchProgress.total}개 중 ${batchProgress.processed}개 처리, ` +
+                                        `${batchProgress.percentage}%`
+                                    }
                                 >
-                                    목록 비우기
+                                    <span style={{ width: `${batchProgress.percentage}%` }} />
+                                </div>
+                                <div className="batch-progress-details" aria-live="polite">
+                                    <span className="batch-progress-current" title={batchCurrentText}>
+                                        {batchCurrentText}
+                                    </span>
+                                    <span className="batch-progress-counts">
+                                        완료 {batchProgress.completed}
+                                        {` · 검토/대기 ${batchAttentionCount}`}
+                                        {` · 실패 ${batchProgress.failed}`}
+                                        {` · 취소 ${batchProgress.cancelled}`}
+                                        {` · 남음 ${batchProgress.remaining}`}
+                                    </span>
+                                </div>
+                            </section>
+                        )}
+                        <div
+                            className={busy ? "drop-zone panel is-disabled" : dragging ? "drop-zone panel dragging" : "drop-zone panel"}
+                            onDragEnter={(event) => {
+                                if(!busy && event.dataTransfer.types.includes("Files")) setDragging(true);
+                            }}
+                            onDragLeave={(event) => {
+                                if(!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+                                    setDragging(false);
+                                }
+                            }}
+                            onDragOver={(event) => {
+                                event.preventDefault();
+                                event.dataTransfer.dropEffect = busy ? "none" : "copy";
+                            }}
+                            onDrop={handleDrop}
+                        >
+                            <div className="drop-icon">
+                                <svg viewBox="0 0 96 88" width="90" height="82" fill="none" aria-hidden="true">
+                                    <defs>
+                                        <linearGradient id="paper" x2="0" y2="1">
+                                            <stop stopColor="#67beff" /><stop offset="1" stopColor="#0866dc" />
+                                        </linearGradient>
+                                    </defs>
+                                    <rect x="14" y="17" width="48" height="62" rx="10" transform="rotate(-15 38 48)" fill="#669cea" />
+                                    <rect x="35" y="13" width="48" height="62" rx="10" transform="rotate(15 59 44)" fill="#b6ddff" />
+                                    <rect x="22" y="9" width="52" height="68" rx="12" fill="url(#paper)" stroke="#fff" strokeOpacity=".72" />
+                                    <path d="M48 53V28m-10 10 10-10 10 10M36 60h24" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+                                </svg>
+                            </div>
+                            <div>
+                                <h2>{dragging ? "여기에 놓으세요" : "파일을 끌어다 놓으세요"}</h2>
+                                <p>원본은 그대로 두고 프로젝트에 복사합니다.</p>
+                            </div>
+                            <button className="secondary-button" onClick={chooseFiles} disabled={busy}>
+                                <PlusIcon className="button-icon" />
+                                파일 선택
+                            </button>
+                        </div>
+
+                        <div className="url-panel panel">
+                            <div className="panel-heading">
+                                <div>
+                                    <h2>웹페이지 추가</h2>
+                                </div>
+                                {urls.length > 0 && (
+                                    <button
+                                        className="quiet-button"
+                                        onClick={() => setUrls([])}
+                                        disabled={busy}
+                                    >
+                                        목록 비우기
+                                    </button>
+                                )}
+                            </div>
+                            <form
+                                className="url-entry"
+                                onSubmit={(event) => {
+                                    event.preventDefault();
+                                    addUrl();
+                                }}
+                            >
+                                <input
+                                    type="url"
+                                    value={urlInput}
+                                    onChange={(event) => {
+                                        setUrlInput(event.target.value);
+                                        setUrlError("");
+                                    }}
+                                    placeholder="https://example.com/page"
+                                    aria-label="가져올 공개 웹페이지 URL"
+                                    aria-invalid={Boolean(urlError)}
+                                    disabled={busy}
+                                />
+                                <button
+                                    className="secondary-button"
+                                    type="submit"
+                                    disabled={busy || !urlInput.trim()}
+                                >
+                                    URL 추가
                                 </button>
+                            </form>
+                            {urlError && <p className="url-error" role="alert">{urlError}</p>}
+                            <p className="url-help">
+                                로그인 없이 열리는 공개 HTML 페이지만 가져올 수 있습니다.
+                            </p>
+                            {urls.length > 0 && (
+                                <div className="url-list">
+                                    {urls.map((url) => {
+                                        const urlProgress = progress[url];
+                                        return (
+                                            <div className="url-row" key={url}>
+                                                <span className="url-name" title={url}>{url}</span>
+                                                <span
+                                                    className={
+                                                        urlProgress?.status === "failed" ||
+                                                        urlProgress?.status === "cancelled"
+                                                            ? "status unsupported"
+                                                            : "status supported"
+                                                    }
+                                                    title={urlProgress?.error}
+                                                >
+                                                    {urlProgress
+                                                        ? STATUS_LABELS[urlProgress.status] ?? urlProgress.status
+                                                        : "준비"}
+                                                </span>
+                                                <button
+                                                    className="remove-button"
+                                                    type="button"
+                                                    onClick={() => setUrls((current) => (
+                                                        current.filter((entry) => entry !== url)
+                                                    ))}
+                                                    aria-label={`${url} 제거`}
+                                                    disabled={busy}
+                                                >
+                                                    <CloseIcon className="button-icon" />
+                                                </button>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
                             )}
                         </div>
-                        <form
-                            className="url-entry"
-                            onSubmit={(event) => {
-                                event.preventDefault();
-                                addUrl();
-                            }}
-                        >
-                            <input
-                                type="url"
-                                value={urlInput}
-                                onChange={(event) => {
-                                    setUrlInput(event.target.value);
-                                    setUrlError("");
-                                }}
-                                placeholder="https://example.com/page"
-                                aria-label="가져올 공개 웹페이지 URL"
-                                aria-invalid={Boolean(urlError)}
-                                disabled={busy}
-                            />
-                            <button
-                                className="secondary-button"
-                                type="submit"
-                                disabled={busy || !urlInput.trim()}
-                            >
-                                URL 추가
-                            </button>
-                        </form>
-                        {urlError && <p className="url-error" role="alert">{urlError}</p>}
-                        <p className="url-help">
-                            로그인 없는 공개 HTML 페이지만 지원합니다. 내부 주소·로컬 주소·특수 포트와 파일 다운로드는 안전상 차단합니다.
-                        </p>
-                        {urls.length > 0 && (
-                            <div className="url-list">
-                                {urls.map((url) => {
-                                    const urlProgress = progress[url];
-                                    return (
-                                        <div className="url-row" key={url}>
-                                            <span className="url-name" title={url}>{url}</span>
-                                            <span
-                                                className={
-                                                    urlProgress?.status === "failed" ||
-                                                    urlProgress?.status === "cancelled"
-                                                        ? "status unsupported"
-                                                        : "status supported"
-                                                }
-                                                title={urlProgress?.error}
-                                            >
-                                                {urlProgress
-                                                    ? STATUS_LABELS[urlProgress.status] ?? urlProgress.status
-                                                    : "준비"}
-                                            </span>
-                                            <button
-                                                className="remove-button"
-                                                type="button"
-                                                onClick={() => setUrls((current) => (
-                                                    current.filter((entry) => entry !== url)
-                                                ))}
-                                                aria-label={`${url} 제거`}
-                                                disabled={busy}
-                                            >
-                                                <CloseIcon className="button-icon" />
-                                            </button>
-                                        </div>
-                                    );
-                                })}
+
+                        {files.length > 0 && (
+                            <div className="file-panel panel">
+                                <div className="panel-heading">
+                                    <div>
+                                        <h2>선택한 파일 <em>{files.length}</em></h2>
+                                    </div>
+                                    <button
+                                        className="quiet-button"
+                                        onClick={() => setFiles([])}
+                                        disabled={busy}
+                                    >
+                                        목록 비우기
+                                    </button>
+                                </div>
+                                <div className="file-table">
+                                    <div className="file-row header-row">
+                                        <span>파일</span>
+                                        <span>형식</span>
+                                        <span>크기</span>
+                                        <span>상태</span>
+                                        <span />
+                                    </div>
+                                    {files.map((file) => {
+                                        const fileProgress = progress[file.path];
+                                        return (
+                                            <div className="file-row" key={file.path}>
+                                                <span className="file-name" title={file.path}>{file.name}</span>
+                                                <span>{file.extension || "—"}</span>
+                                                <span>{formatBytes(file.size)}</span>
+                                                <span
+                                                    className={file.supported ? "status supported" : "status unsupported"}
+                                                    title={fileProgress?.error}
+                                                >
+                                                    {fileProgress
+                                                        ? STATUS_LABELS[fileProgress.status] ?? fileProgress.status
+                                                        : file.supported ? "지원" : "미지원"}
+                                                </span>
+                                                <button
+                                                    className="remove-button"
+                                                    onClick={() => setFiles((current) => current.filter((entry) => entry.path !== file.path))}
+                                                    aria-label={`${file.name} 제거`}
+                                                    disabled={busy}
+                                                >
+                                                    <CloseIcon className="button-icon" />
+                                                </button>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
                             </div>
                         )}
-                    </div>
 
-                    <div className="file-panel panel">
-                        <div className="panel-heading">
-                            <div>
-                                <span className="eyebrow">가져올 파일</span>
-                                <h2><em>{files.length}개</em> 선택됨</h2>
+                        <div className="options-panel panel">
+                            <div className="options-heading">
+                                <h2>가져오기 설정</h2>
                             </div>
-                            {files.length > 0 && (
-                                <button
-                                    className="quiet-button"
-                                    onClick={() => setFiles([])}
-                                    disabled={busy}
-                                >
-                                    목록 비우기
-                                </button>
-                            )}
-                        </div>
-                        <div className="file-table">
-                            <div className="file-row header-row">
-                                <span>파일</span>
-                                <span>형식</span>
-                                <span>크기</span>
-                                <span>상태</span>
-                                <span />
+                            <div className="options-grid">
+                                <div className="option-group">
+                                    <label htmlFor="mode">처리 방식</label>
+                                    <select id="mode" value={mode} onChange={(event) => setMode(event.target.value as ImportMode)}>
+                                        <option value="copy-only">원본만 복사</option>
+                                        <option value="local-only">로컬 변환만 수행</option>
+                                        <option value="local-and-codex">로컬 변환 후 Codex 분석</option>
+                                    </select>
+                                </div>
+                                <div className="option-group">
+                                    <label htmlFor="source-policy">같은 원본 이름</label>
+                                    <select id="source-policy" value={sourcePolicy} onChange={(event) => setSourcePolicy(event.target.value as SourceConflictPolicy)}>
+                                        <option value="skip-if-identical">해시가 같으면 건너뛰기</option>
+                                        <option value="new-version">새 버전으로 저장</option>
+                                        <option value="overwrite">기존 원본 덮어쓰기</option>
+                                        <option value="cancel">취소</option>
+                                    </select>
+                                </div>
+                                <div className="option-group">
+                                    <label htmlFor="markdown-policy">같은 Markdown 이름</label>
+                                    <select id="markdown-policy" value={markdownPolicy} onChange={(event) => setMarkdownPolicy(event.target.value as MarkdownConflictPolicy)}>
+                                        <option value="new-version">새 버전 생성</option>
+                                        <option value="overwrite">기존 문서 덮어쓰기</option>
+                                        <option value="compare">변경점 비교 필요</option>
+                                        <option value="merge">기존 문서와 병합</option>
+                                        <option value="cancel">취소</option>
+                                    </select>
+                                </div>
                             </div>
-                            {files.length === 0 ? (
-                                <p className="empty-copy table-empty">
-                                    아직 추가한 파일이 없어요. 위에서 파일을 선택해 주세요.
-                                </p>
-                            ) : files.map((file) => {
-                                const fileProgress = progress[file.path];
-                                return (
-                                    <div className="file-row" key={file.path}>
-                                        <span className="file-name" title={file.path}>{file.name}</span>
-                                        <span>{file.extension || "—"}</span>
-                                        <span>{formatBytes(file.size)}</span>
-                                        <span
-                                            className={file.supported ? "status supported" : "status unsupported"}
-                                            title={fileProgress?.error}
-                                        >
-                                            {fileProgress
-                                                ? STATUS_LABELS[fileProgress.status] ?? fileProgress.status
-                                                : file.supported ? "지원" : "미지원"}
-                                        </span>
-                                        <button
-                                            className="remove-button"
-                                            onClick={() => setFiles((current) => current.filter((entry) => entry.path !== file.path))}
-                                            aria-label={`${file.name} 제거`}
-                                            disabled={busy}
-                                        >
-                                            <CloseIcon className="button-icon" />
-                                        </button>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </div>
-
-                    <div className="options-panel panel">
-                        <div className="options-heading">
-                            <span className="eyebrow">가져오기 설정</span>
-                            <h2>처리 방법을 정해 주세요</h2>
-                            <p>저장 방식과 같은 이름의 파일을 처리하는 방법을 선택할 수 있어요.</p>
-                        </div>
-                        <div className="options-grid">
-                            <div className="option-group">
-                                <label htmlFor="mode">처리 방식</label>
-                                <select id="mode" value={mode} onChange={(event) => setMode(event.target.value as ImportMode)}>
-                                    <option value="copy-only">원본만 복사</option>
-                                    <option value="local-only">로컬 변환만 수행</option>
-                                    <option value="local-and-codex">로컬 변환 후 Codex 분석</option>
-                                </select>
-                            </div>
-                            <div className="option-group">
-                                <label htmlFor="source-policy">같은 원본 이름</label>
-                                <select id="source-policy" value={sourcePolicy} onChange={(event) => setSourcePolicy(event.target.value as SourceConflictPolicy)}>
-                                    <option value="skip-if-identical">해시가 같으면 건너뛰기</option>
-                                    <option value="new-version">새 버전으로 저장</option>
-                                    <option value="overwrite">기존 원본 덮어쓰기</option>
-                                    <option value="cancel">취소</option>
-                                </select>
-                            </div>
-                            <div className="option-group">
-                                <label htmlFor="markdown-policy">같은 Markdown 이름</label>
-                                <select id="markdown-policy" value={markdownPolicy} onChange={(event) => setMarkdownPolicy(event.target.value as MarkdownConflictPolicy)}>
-                                    <option value="new-version">새 버전 생성</option>
-                                    <option value="overwrite">기존 문서 덮어쓰기</option>
-                                    <option value="compare">변경점 비교 필요</option>
-                                    <option value="merge">기존 문서와 병합</option>
-                                    <option value="cancel">취소</option>
-                                </select>
-                            </div>
-                        </div>
-                        <label className="consent compact-consent">
-                            <input
-                                type="checkbox"
-                                checked={forceReanalyze}
-                                onChange={(event) => setForceReanalyze(event.target.checked)}
-                            />
-                            <span>동일 해시 이력이 있어도 다시 분석</span>
-                        </label>
-                        {(mode === "local-and-codex" || history.some(
-                            (entry) => (
-                                entry.mode === "local-and-codex" &&
-                                (
-                                    canRetryHistoryStatus(entry.status) ||
-                                    canReanalyzeHistory(entry)
-                                )
-                            )
-                        )) && (
-                            <label className="consent">
+                            <label className="consent compact-consent">
                                 <input
                                     type="checkbox"
-                                    checked={aiConsent}
-                                    onChange={(event) => setAiConsent(event.target.checked)}
+                                    checked={forceReanalyze}
+                                    onChange={(event) => setForceReanalyze(event.target.checked)}
                                 />
-                                <span>
-                                    선택 문서와 AI 작업 재시도·재분석의 추출 내용이 현재 로그인한 ChatGPT 워크스페이스의 Codex 처리에 사용될 수 있음을 확인했습니다.
-                                    Codex에는 요청에 포함한 추출 데이터와 명시적인 이미지 입력만 전달하며 로컬 실행 환경·셸·파일 도구는 제공하지 않습니다.
-                                </span>
+                                <span>이미 처리한 동일 파일도 다시 분석</span>
                             </label>
-                        )}
+                            {(mode === "local-and-codex" || history.some(
+                                (entry) => (
+                                    entry.mode === "local-and-codex" &&
+                                    (
+                                        canRetryHistoryStatus(entry.status) ||
+                                        canReanalyzeHistory(entry)
+                                    )
+                                )
+                            )) && (
+                                <label className="consent">
+                                    <input
+                                        type="checkbox"
+                                        checked={aiConsent}
+                                        onChange={(event) => setAiConsent(event.target.checked)}
+                                    />
+                                    <span>
+                                        선택 문서와 AI 작업 재시도·재분석의 추출 내용이 현재 로그인한 ChatGPT 워크스페이스의 Codex 처리에 사용될 수 있음을 확인했습니다.
+                                        Codex에는 요청에 포함한 추출 데이터와 명시적인 이미지 입력만 전달하며 로컬 실행 환경·셸·파일 도구는 제공하지 않습니다.
+                                    </span>
+                                </label>
+                            )}
+                        </div>
+                    </div>
+                    <div className="import-actions">
                         {activeBatchId ? (
                             <button className="run-button cancel" onClick={cancelImport}>
                                 작업 취소
@@ -1100,7 +1138,7 @@ export function App() {
                                 className="run-button"
                                 disabled={!canRun}
                                 onClick={runImport}
-                                aria-label="가져오기 및 Markdown 생성"
+                                aria-label={mode === "copy-only" ? "원본 복사 시작" : "가져오기 및 Markdown 생성"}
                             >
                                 {busy ? "처리 중…" : "가져오기 시작"}
                             </button>
@@ -1111,12 +1149,16 @@ export function App() {
                 <aside className="inspector panel">
                     <div className="panel-heading compact">
                         <div>
-                            <span className="eyebrow">결과</span>
                             <h2>Markdown 미리보기</h2>
                         </div>
                     </div>
                     <pre className={`preview${preview ? "" : " is-empty"}`}>
-                        {preview || "가져오기가 끝나면 생성된 Markdown을 확인할 수 있어요."}
+                        {preview || (
+                            <span className="preview-empty">
+                                <BrandIcon className="paper-icon" />
+                                {mode === "copy-only" ? "원본 복사 모드에서는 Markdown을 생성하지 않습니다." : "변환한 문서가 여기에 표시됩니다."}
+                            </span>
+                        )}
                     </pre>
                     <div className="result-actions">
                         {results.map((entry) => (
@@ -1168,17 +1210,15 @@ export function App() {
                         ))}
                     </div>
                     <div className="log-heading">
-                        <span className="eyebrow">진행 상황</span>
                         <h2>처리 로그</h2>
                     </div>
-                    <div className="log-view">
+                    <div className="log-view" role="log" aria-label="처리 로그">
                         {logs.length === 0 ? (
                             <span>아직 작업이 없습니다.</span>
                         ) : logs.map((entry, index) => <div key={`${index}-${entry}`}>{entry}</div>)}
                     </div>
                     <div className="history-heading">
                         <div>
-                            <span className="eyebrow">작업 기록</span>
                             <h2>최근 작업</h2>
                         </div>
                         <RefreshButton
